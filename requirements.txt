@@ -1,0 +1,2 @@
+pygame-ce==2.5.8
+Box2D @ git+https://github.com/pybox2d/pybox2d.git@09643321fd363f0850087d1bde8af3f4afd82163
