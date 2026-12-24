@@ -7,7 +7,7 @@ from ..interfaces import IRenderable
 from .entity import Entity
 
 
-class Block(Entity, IRenderable):
+class DynamicBlock(Entity, IRenderable):
     """@brief Dynamischer, beschädigbarer Spielblock."""
 
     def __init__(
@@ -17,7 +17,7 @@ class Block(Entity, IRenderable):
         half_height: float,
         health: float = 100,
     ) -> None:
-        """@brief Initialisiert einen Block.
+        """@brief Initialisiert einen dynamischen Block.
 
         @param position Startposition in Weltkoordinaten.
         @param half_width Halbe Breite des Blocks.
@@ -29,6 +29,7 @@ class Block(Entity, IRenderable):
         self._position = position
         self.half_width = half_width
         self.half_height = half_height
+        self.initial_health = health
         self.health = health
 
     def create_physics_body(self, world: Any) -> Any:
@@ -62,6 +63,7 @@ class Block(Entity, IRenderable):
                 self.half_height,
                 self.health,
                 self.body.angle,
+                self.initial_health,
             )
 
     @property

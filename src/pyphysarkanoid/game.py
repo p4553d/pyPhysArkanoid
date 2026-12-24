@@ -1,7 +1,16 @@
 from .config import CONFIG
-from .entities import Ball, Block, BounceLine, Entity, Paddle, Wall
+from .entities import (
+    Ball,
+    BounceLine,
+    DynamicBlock,
+    Entity,
+    Paddle,
+    StaticBlock,
+    Wall,
+)
 from .events import CollisionEvent
 from .interfaces import IEntityObserver
+from .level import Level
 from .physics import PhysicsWorld
 from .renderer import PygameRenderer
 
@@ -13,11 +22,13 @@ class Game:
         self,
         renderer: PygameRenderer | None = None,
         physics: PhysicsWorld | None = None,
+        level: Level | None = None,
     ) -> None:
         """@brief Erstellt Spiel, Renderer und Physik-Welt.
 
         @param renderer Optionaler Renderer für Eingabe und Ausgabe.
         @param physics Optionale Physik-Welt.
+        @param level Optionales Level für die Spielentitäten.
         """
 
         self.renderer = renderer or PygameRenderer()
@@ -29,32 +40,44 @@ class Game:
         self.entities: list[Entity] = []
         self.physics.register_collision_observer(self)
         self.running = True
-        self._create_entities()
+        self._create_entities(level)
 
-    def _create_entities(self) -> None:
+    def _create_entities(self, level: Level | None) -> None:
         """@brief Erstellt und registriert alle Anfangsentitäten."""
 
         self.ball = Ball()
         self.paddle = Paddle()
-        self.bounce_line = BounceLine(
-            (0, CONFIG.bounce_line_y),
-            CONFIG.bounce_line_length,
-        )
-        self.bounce_line2 = BounceLine(
-                    (0, CONFIG.world_height - CONFIG.bounce_line_y),
-                    CONFIG.bounce_line_length,
-                )
+        self.blocks = []
+        self.bounce_lines = []
         self.walls = self._create_walls()
-        self.blocks = self._create_blocks()
 
+        default_matrix = [
+                    ".............",
+                    "..ZZZZZZZZZ..",
+                    "..aaaaaaaaa..",
+                    "..bbbbbbbbb..",
+                    "..ZZZZZZZZZ..",
+                    ".............",
+                    "-------------",
+                    ".............",
+                    ".............",
+                    ".............",
+                ]
+        level = level or Level(default_matrix)
+        self.blocks = level.blocks
+        self.bounce_lines = level.bounce_lines
+        self.bounce_line = (
+            self.bounce_lines[0] if self.bounce_lines else None
+        )
+        self.bounce_line2 = (
+            self.bounce_lines[1] if len(self.bounce_lines) > 1 else None
+        )
+        for entity in [*self.blocks, *self.bounce_lines]:
+            self.add_entity(entity)
         self.add_entity(self.ball)
         self.add_entity(self.paddle)
-        self.add_entity(self.bounce_line)
-        self.add_entity(self.bounce_line2)
         for wall in self.walls:
             self.add_entity(wall)
-        for block in self.blocks:
-            self.add_entity(block)
 
     def add_entity(self, entity: Entity) -> None:
         """@brief Fügt eine Entität zur Liste und allen Observern hinzu.
@@ -86,7 +109,7 @@ class Game:
             return
 
         self.entities.remove(entity)
-        if isinstance(entity, Block) and entity in self.blocks:
+        if isinstance(entity, (DynamicBlock, StaticBlock)) and entity in self.blocks:
             self.blocks.remove(entity)
         for observer in self.entity_observers:
             observer.on_entity_removed(entity)
@@ -118,7 +141,7 @@ class Game:
             ),
         ]
 
-    def _create_blocks(self) -> list[Block]:
+    def _create_blocks(self) -> list[DynamicBlock]:
         """@brief Erstellt das Raster der Spielblöcke.
 
         @return Liste der neuen Block-Entitäten.
@@ -136,7 +159,7 @@ class Game:
                     CONFIG.block_start_y - row * row_step,
                 )
                 blocks.append(
-                    Block(
+                    DynamicBlock(
                         position,
                         CONFIG.block_half_width,
                         CONFIG.block_half_height,
@@ -187,22 +210,56 @@ class Game:
         @param event Kollisionsereignis mit beteiligten Entitäten.
         """
 
-        if isinstance(event.entity_a, Ball) and isinstance(event.entity_b, Block):
-            event.entity_b.take_damage(event.entity_a.speed * CONFIG.ball_damage_multiplier)
+        block_types = (DynamicBlock, StaticBlock)
+        if isinstance(event.entity_a, Ball) and isinstance(
+            event.entity_b,
+            block_types,
+        ):
+            if isinstance(event.entity_b, StaticBlock):
+                event.entity_b.show_reflection()
+            damage = event.entity_a.speed * CONFIG.ball_damage_multiplier
+            event.entity_b.take_damage(damage)
+            self._show_damage(event.entity_b, damage)
             if event.entity_b.health < 0:
                 self.remove_entity(event.entity_b)
-        elif isinstance(event.entity_a, Block) and isinstance(event.entity_b, BounceLine):
+        elif isinstance(event.entity_a, DynamicBlock) and isinstance(event.entity_b, BounceLine):
             event.entity_b.bounce_block(event.entity_a)
-        elif isinstance(event.entity_a, BounceLine) and isinstance(event.entity_b, Block):
+        elif isinstance(event.entity_a, BounceLine) and isinstance(event.entity_b, DynamicBlock):
             event.entity_a.bounce_block(event.entity_b)
-        elif isinstance(event.entity_a, Block) and isinstance(event.entity_b, Ball):
-            event.entity_a.take_damage(event.entity_b.speed * CONFIG.ball_damage_multiplier)
+        elif isinstance(event.entity_a, block_types) and isinstance(
+            event.entity_b,
+            Ball,
+        ):
+            if isinstance(event.entity_a, StaticBlock):
+                event.entity_a.show_reflection()
+            damage = event.entity_b.speed * CONFIG.ball_damage_multiplier
+            event.entity_a.take_damage(damage)
+            self._show_damage(event.entity_a, damage)
             if event.entity_a.health < 0:
                 self.remove_entity(event.entity_a)
-        elif isinstance(event.entity_a, Block) and isinstance(event.entity_b, Block):
-            event.entity_a.take_damage(event.entity_b.speed * CONFIG.block_damage_multiplier)
-            event.entity_b.take_damage(event.entity_a.speed * CONFIG.block_damage_multiplier)
+        elif isinstance(event.entity_a, block_types) and isinstance(
+            event.entity_b,
+            block_types,
+        ):
+            damage_a = event.entity_b.speed * CONFIG.block_damage_multiplier
+            damage_b = event.entity_a.speed * CONFIG.block_damage_multiplier
+            event.entity_a.take_damage(damage_a)
+            event.entity_b.take_damage(damage_b)
+            self._show_damage(event.entity_a, damage_a)
+            self._show_damage(event.entity_b, damage_b)
             if event.entity_a.health < 0:
                 self.remove_entity(event.entity_a)
             if event.entity_b.health < 0:
                 self.remove_entity(event.entity_b)
+
+    def _show_damage(self, block: DynamicBlock | StaticBlock, damage: float) -> None:
+        """@brief Meldet entstandenen Schaden an den Renderer."""
+
+        if damage <= 0:
+            return
+        add_damage_effect = getattr(self.renderer, "add_damage_effect", None)
+        if callable(add_damage_effect):
+            add_damage_effect(
+                (block.position.x, block.position.y),
+                damage,
+            )

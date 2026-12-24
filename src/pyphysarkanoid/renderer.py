@@ -1,3 +1,4 @@
+import colorsys
 import math
 from dataclasses import dataclass
 
@@ -29,8 +30,10 @@ class PygameRenderer:
         pygame.display.set_caption("pyPhysArkanoid")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 28)
-        self.health_font = pygame.font.Font(None, 18)
+        self.health_font = pygame.font.Font(None, 12)
+        self.damage_font = pygame.font.Font(None, 18)
         self.renderables: list[IRenderable] = []
+        self.damage_effects: list[tuple[tuple[float, float], float, float]] = []
 
     def tick(self) -> float:
         """@brief Begrenzte Frame-Zeit seit dem letzten Tick.
@@ -39,6 +42,15 @@ class PygameRenderer:
         """
 
         return min(self.clock.tick(CONFIG.fps) / 1000.0, 0.25)
+
+    def add_damage_effect(
+        self,
+        position: tuple[float, float],
+        damage: float,
+    ) -> None:
+        """@brief Fügt eine animierte Schadenszahl hinzu."""
+
+        self.damage_effects.append((position, damage, 0.0))
 
     def poll_control(self) -> ControlState:
         """@brief Liest Ereignisse und Tastaturzustand.
@@ -97,9 +109,36 @@ class PygameRenderer:
         for entity in self.renderables:
             entity.render(self)
 
+        self._draw_damage_effects()
+
         hint = self.font.render("A/D oder Maus bewegen", True, (190, 200, 220))
         self.screen.blit(hint, (16, 16))
         pygame.display.flip()
+
+    def _draw_damage_effects(self) -> None:
+        """@brief Aktualisiert und zeichnet alle Schadenszahlen."""
+
+        active_effects = []
+        for position, damage, age in self.damage_effects:
+            progress = age
+            if progress >= 1.0:
+                continue
+            surface = self.damage_font.render(
+                self.format_health(damage),
+                True,
+                (255, 255, 255),
+            )
+            scale = 1.0 + progress
+            width = max(1, round(surface.get_width() * scale))
+            height = max(1, round(surface.get_height() * scale))
+            surface = pygame.transform.smoothscale(surface, (width, height))
+            surface.set_alpha(round(255 * (1.0 - progress)))
+            text_rect = surface.get_rect(
+                center=self._world_to_screen(position)
+            )
+            self.screen.blit(surface, text_rect)
+            active_effects.append((position, damage, age + 1 / CONFIG.fps))
+        self.damage_effects = active_effects
 
     def draw_ball(self, position: Position, angle: float) -> None:
         """@brief Zeichnet einen Ball mit seiner Rotationslinie.
@@ -198,6 +237,8 @@ class PygameRenderer:
         half_height: float,
         health: float,
         angle: float,
+        initial_health: float | None = None,
+        reflection_progress: float | None = None,
     ) -> None:
         """@brief Zeichnet einen Block mit Outline und Health-Zahl.
 
@@ -206,6 +247,8 @@ class PygameRenderer:
         @param half_height Halbe Blockhöhe.
         @param health Aktuelle Lebenspunkte.
         @param angle Box2D-Rotation in Radiant.
+        @param initial_health Anfangslebenspunkte für die Randfarbe.
+        @param reflection_progress Fortschritt der weißen Spiegelung.
         """
 
         block_x, block_y = self._world_to_screen(position)
@@ -223,24 +266,69 @@ class PygameRenderer:
                 (-half_width, half_height),
             )
         ]
+        initial_health = initial_health if initial_health is not None else health
+        border_color = self.health_to_color(initial_health)
+        brightness = health / initial_health if initial_health > 0 else 0.0
+        fill_color = self.health_to_color(
+            initial_health,
+            brightness,
+        )
         pygame.draw.polygon(
             self.screen,
-            (220, 90, 110),
+            fill_color,
             block_points,
         )
         pygame.draw.polygon(
             self.screen,
-            (0, 0, 0),
+            border_color,
             block_points,
             width=2,
         )
-        health_text = self.health_font.render(
-            self.format_health(health),
-            True,
-            (255, 255, 255),
+        if reflection_progress is not None:
+            left = min(point[0] for point in block_points)
+            right = max(point[0] for point in block_points)
+            top = min(point[1] for point in block_points)
+            bottom = max(point[1] for point in block_points)
+            stripe_height = bottom - top
+            travel = max(0, right - left - stripe_height)
+            offset = reflection_progress * travel
+            pygame.draw.line(
+                self.screen,
+                (255, 255, 255),
+                (int(left + offset), int(bottom)),
+                (int(left + offset + stripe_height), int(top)),
+                5,
+            )
+        if CONFIG.show_block_health:
+            health_text = self.health_font.render(
+                self.format_health(health),
+                True,
+                (255, 255, 255),
+            )
+            text_rect = health_text.get_rect(center=(block_x, block_y))
+            self.screen.blit(health_text, text_rect)
+
+    @staticmethod
+    def health_to_color(
+        initial_health: float,
+        brightness: float = 1.0,
+    ) -> tuple[int, int, int]:
+        """@brief Wandelt Anfangshealth in eine HSV-Farbe um.
+
+        @param initial_health Anfangslebenspunkte.
+        @param brightness Helligkeitsfaktor zwischen 0 und 1.
+        @return RGB-Farbwert.
+        """
+
+        normalized = max(0.0, min(1.0, (initial_health - 10) / 250))
+        hue = normalized * 300 / 360
+        value = max(0.0, min(1.0, brightness))
+        red, green, blue = colorsys.hsv_to_rgb(hue, 0.75, value)
+        return (
+            round(red * 255),
+            round(green * 255),
+            round(blue * 255),
         )
-        text_rect = health_text.get_rect(center=(block_x, block_y))
-        self.screen.blit(health_text, text_rect)
 
     def draw_bounce_line(
         self,

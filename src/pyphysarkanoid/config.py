@@ -17,8 +17,8 @@ class Config:
 
     paddle_y: float = 0.6
     paddle_half_width: float = 1.2
-    paddle_half_height: float = 0.18
-    paddle_curve_radius: float = 15.0
+    paddle_half_height: float = 0.08
+    paddle_curve_radius: float = 7.0
     paddle_speed: float = 8.0
     paddle_damage_multiplier: float = 75.0
 
@@ -30,14 +30,15 @@ class Config:
     ball_vertical_kick_duration: float = 7.0
     ball_damage_multiplier: float = 5.0
 
-    block_rows: int = 4
-    block_columns: int = 6
-    block_half_width: float = 0.55
-    block_half_height: float = 0.2
-    block_spacing_x: float = 0.15
+    block_rows: int = 10
+    block_columns: int = 13
+    block_half_width: float = 0.25
+    block_half_height: float = 0.15
+    block_spacing_x: float = 0.125
     block_spacing_y: float = 0.15
-    block_start_y: float = 5.0
+    block_start_y: float = 9.0
     block_damage_multiplier: float = 1.0
+    show_block_health: bool = False
 
     bounce_line_y: float = 2.5
     bounce_line_length: float = 8.0

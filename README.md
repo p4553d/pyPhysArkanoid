@@ -9,7 +9,8 @@ Die Klassen sind nach Verantwortlichkeiten getrennt:
 - `Game`: Spiellogik, welche Renderer und Physik-Welt koordiniert
 - `IPhysical` und `IRenderable`: abstrakte Interfaces für alle Spielentitäten
 - `Entity`: gemeinsame Basisklasse aller Spielentitäten
-- `Ball`, `Paddle`, `Block` und `Wall`: einzelne Entitätsmodule im Unterordner `entities/`
+- `Level`: erzeugt aus einer 10×13-Matrix oder einer UTF-8-Datei die Block- und Bounce-Line-Entitäten
+- `Ball`, `Paddle`, `DynamicBlock`, `StaticBlock` und `Wall`: einzelne Entitätsmodule im Unterordner `entities/`
 - Die obere Paddle-Fläche wird durch sieben Gerade mit Radius R angenähert
 - `Game`: verwaltet Entitäten und meldet sie nach dem Observer-Muster an Renderer und Physik
 - `CollisionEvent`: wird von der Physik ausgelöst und von `Game` interpretiert
