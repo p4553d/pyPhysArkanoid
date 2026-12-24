@@ -22,6 +22,8 @@ class Config:
     paddle_speed: float = 8.0
     paddle_damage_multiplier: float = 75.0
 
+    wall_corner_cut: float = 1.0
+
     ball_radius: float = 0.15
     ball_start_x: float = 0.0
     ball_start_y: float = 3.0

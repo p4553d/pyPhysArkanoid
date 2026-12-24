@@ -121,23 +121,20 @@ class Game:
         """
 
         half_width = CONFIG.world_width / 2
-        half_height = CONFIG.world_height / 2
-        wall_thickness = 1.0
+        cut = CONFIG.wall_corner_cut
         return [
             Wall(
-                (-half_width - wall_thickness / 2, half_height),
-                wall_thickness / 2,
-                half_height,
-            ),
-            Wall(
-                (half_width + wall_thickness / 2, half_height),
-                wall_thickness / 2,
-                half_height,
-            ),
-            Wall(
-                (0, CONFIG.world_height + wall_thickness / 2),
-                half_width,
-                wall_thickness / 2,
+                (0, 0),
+                0,
+                0,
+                path_points=[
+                    (-half_width, 0),
+                    (-half_width, CONFIG.world_height - cut),
+                    (-half_width + cut, CONFIG.world_height),
+                    (half_width - cut, CONFIG.world_height),
+                    (half_width, CONFIG.world_height - cut),
+                    (half_width, 0),
+                ],
             ),
         ]
 

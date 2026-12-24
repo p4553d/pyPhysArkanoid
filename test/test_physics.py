@@ -161,7 +161,7 @@ class PhysicsWorldTest(unittest.TestCase):
 
         self.assertEqual(len(game.blocks), 117)
         self.assertEqual(len(game.bounce_lines), 1)
-        self.assertEqual(len(game.entities), 123)
+        self.assertEqual(len(game.entities), 121)
 
     def test_ball_moves_during_physics_step(self) -> None:
         ball = Ball()
@@ -367,6 +367,42 @@ class PhysicsWorldTest(unittest.TestCase):
         self.assertIsInstance(wall, Entity)
         self.assertIsInstance(wall, IPhysical)
         self.assertIsInstance(wall, IRenderable)
+
+    def test_wall_uses_chamfered_path_with_2_pixel_orange_lines(self) -> None:
+        path_points = (
+            (-4, 0),
+            (-4, 9),
+            (-3, 10),
+            (3, 10),
+            (4, 9),
+            (4, 0),
+        )
+        wall = Wall((0, 0), 0, 0, path_points)
+        PhysicsWorld([wall])
+
+        self.assertEqual(wall.path_points, path_points)
+        self.assertEqual(len(wall.body.fixtures), 5)
+        self.assertEqual(path_points[2][0] - path_points[1][0], 1)
+        self.assertEqual(path_points[2][1] - path_points[1][1], 1)
+        self.assertEqual(path_points[3][1], path_points[2][1])
+
+        renderer = object.__new__(PygameRenderer)
+        renderer.screen = Mock()
+        position = type("Position", (), {"x": 0, "y": 0})()
+
+        with patch("src.pyphysarkanoid.renderer.pygame.draw.line") as draw_line:
+            renderer.draw_wall(
+                position,
+                0,
+                0,
+                0,
+                path_points,
+            )
+
+        self.assertEqual(draw_line.call_count, 5)
+        for call in draw_line.call_args_list:
+            self.assertEqual(call.args[1], (255, 165, 0))
+            self.assertEqual(call.args[4], 2)
 
     def test_wall_is_rendered_as_blue_line(self) -> None:
         renderer = object.__new__(PygameRenderer)

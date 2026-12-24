@@ -385,6 +385,7 @@ class PygameRenderer:
         angle: float,
         half_width: float,
         half_height: float,
+        path_points: tuple[tuple[float, float], ...] | None = None,
     ) -> None:
         """@brief Zeichnet eine Wand als blaue Linienbox.
 
@@ -392,6 +393,7 @@ class PygameRenderer:
         @param angle Box2D-Rotation in Radiant.
         @param half_width Halbe Wandbreite.
         @param half_height Halbe Wandhöhe.
+        @param path_points Optionaler Linienpfad der Wand.
         """
 
         wall_points = [
@@ -408,34 +410,35 @@ class PygameRenderer:
                 (-half_width, half_height),
             )
         ]
-        pygame.draw.line(
-            self.screen,
-            (0, 100, 255),
-            wall_points[0],
-            wall_points[1],
-            3,
-        )
-        pygame.draw.line(
-            self.screen,
-            (0, 100, 255),
-            wall_points[1],
-            wall_points[2],
-            3,
-        )
-        pygame.draw.line(
-            self.screen,
-            (0, 100, 255),
-            wall_points[2],
-            wall_points[3],
-            3,
-        )
-        pygame.draw.line(
-            self.screen,
-            (0, 100, 255),
-            wall_points[3],
-            wall_points[0],
-            3,
-        )
+        if path_points is not None:
+            wall_points = [
+                self._world_to_screen(
+                    (
+                        position.x + self._rotate_x(x, y, angle),
+                        position.y + self._rotate_y(x, y, angle),
+                    )
+                )
+                for x, y in path_points
+            ]
+
+        color = (255, 165, 0) if path_points is not None else (0, 100, 255)
+        width = 2 if path_points is not None else 3
+        for start, end in zip(wall_points, wall_points[1:]):
+            pygame.draw.line(
+                self.screen,
+                color,
+                start,
+                end,
+                width,
+            )
+        if path_points is None:
+            pygame.draw.line(
+                self.screen,
+                color,
+                wall_points[-1],
+                wall_points[0],
+                width,
+            )
 
     @staticmethod
     def format_health(health: float) -> str:
